@@ -65,6 +65,7 @@ class AssistantForegroundService : Service() {
         private const val POST_SCREEN_STOCK_CHECK_DELAY_LEGACY_MS = 500L
         private const val POST_SCREEN_STOCK_CHECK_DELAY_MODERN_MS = 1_000L
         private const val MAX_DEFERRED_PLUGIN_PACKAGE_EVENTS = 32
+        private const val DISABLE_MAPPING_SERVICE_BIND = true
 
         @Volatile
         var instance: AssistantForegroundService? = null
@@ -90,7 +91,7 @@ class AssistantForegroundService : Service() {
         private set
     lateinit var overviewProxyClient: OverviewProxyClient
         private set
-    lateinit var mappingServiceClient: MappingServiceClient
+    var mappingServiceClient: MappingServiceClient? = null
         private set
     lateinit var overlayManager: ScreenOverlayManager
         private set
@@ -419,14 +420,19 @@ class AssistantForegroundService : Service() {
                 isKeyguardLockedProvider = ::isKeyguardLocked
             )
         )
-        mappingServiceClient = MappingServiceClient(applicationContext) {
-            if (!overlayManager.isBottomScreenBlanked && overlayManager.isAssistantShowing) {
-                overlayManager.hideAssistantOverlay()
-                true
-            } else {
-                false
-            }
-        }.also { it.bind() }
+if (!DISABLE_MAPPING_SERVICE_BIND) {
+    mappingServiceClient = MappingServiceClient(applicationContext) {
+        if (!overlayManager.isBottomScreenBlanked && overlayManager.isAssistantShowing) {
+            overlayManager.hideAssistantOverlay()
+            true
+        } else {
+            false
+        }
+    }.also { it.bind() }
+} else {
+    Log.d(TAG, "MappingServiceClient binding disabled by DISABLE_MAPPING_SERVICE_BIND")
+    mappingServiceClient = null
+}
 
         serviceScope.launch {
             PrivilegedBridge.isHelperConnected.first { it }
@@ -740,7 +746,7 @@ class AssistantForegroundService : Service() {
         overlayManager.hideAssistantOverlay(immediate = true)
         telemetryMonitor.stop()
         overviewProxyClient.unbind()
-        mappingServiceClient.unbind()
+        mappingServiceClient?.unbind()
         repository.unregister()
         serviceScope.cancel()
         super.onDestroy()
