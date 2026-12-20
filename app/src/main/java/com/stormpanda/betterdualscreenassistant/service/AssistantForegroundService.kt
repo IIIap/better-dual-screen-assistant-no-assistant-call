@@ -66,6 +66,7 @@ class AssistantForegroundService : Service() {
         private const val POST_SCREEN_STOCK_CHECK_DELAY_MODERN_MS = 1_000L
         private const val MAX_DEFERRED_PLUGIN_PACKAGE_EVENTS = 32
         private const val DISABLE_MAPPING_SERVICE_BIND = true
+		private const val DISABLE_ASSISTANT_CALL = true
 
         @Volatile
         var instance: AssistantForegroundService? = null
@@ -561,27 +562,49 @@ if (!DISABLE_MAPPING_SERVICE_BIND) {
         PrivilegedBridge.ensureInitialized(applicationContext)
         enforceStockTakeoverIfPreferred()
         when (intent?.action) {
-            ACTION_TOGGLE_OVERLAY -> overlayManager.toggleAssistantOverlay()
-            ACTION_SHOW_OVERLAY -> {
-                wakeBottomScreenIfBlanked()
-                overlayManager.showAssistantOverlay()
-            }
-            ACTION_SHOW_MODE -> {
-                wakeBottomScreenIfBlanked()
-                overlayManager.showAssistantOverlay(initialTab = 0)
-            }
-            ACTION_SHOW_SETTINGS -> {
-                wakeBottomScreenIfBlanked()
-                overlayManager.showAssistantOverlay(initialTab = 1)
-            }
-            ACTION_HIDE_OVERLAY -> overlayManager.hideAssistantOverlay()
-            ACTION_STOP_RECORDING -> overlayManager.performStopScreenRecordingWithToast("notification")
-            ACTION_TCC_KEY -> {
-                val keyActionDown = intent.getBooleanExtra(EXTRA_KEY_ACTION_DOWN, false)
-                val isLongPress = intent.getBooleanExtra(EXTRA_IS_LONG_PRESS, false)
-                handleTccButtonEvent(keyActionDown = keyActionDown, isLongPress = isLongPress)
-            }
-        }
+			ACTION_TOGGLE_OVERLAY -> {
+				if (DISABLE_ASSISTANT_CALL) {
+					Log.d(TAG, "Ignoring ACTION_TOGGLE_OVERLAY because DISABLE_ASSISTANT_CALL is true")
+				} else {
+					overlayManager.toggleAssistantOverlay()
+				}
+			}
+			ACTION_SHOW_OVERLAY -> {
+				if (DISABLE_ASSISTANT_CALL) {
+					Log.d(TAG, "Ignoring ACTION_SHOW_OVERLAY because DISABLE_ASSISTANT_CALL is true")
+				} else {
+					wakeBottomScreenIfBlanked()
+					overlayManager.showAssistantOverlay()
+				}
+			}
+			ACTION_SHOW_MODE -> {
+				if (DISABLE_ASSISTANT_CALL) {
+					Log.d(TAG, "Ignoring ACTION_SHOW_MODE because DISABLE_ASSISTANT_CALL is true")
+				} else {
+					wakeBottomScreenIfBlanked()
+					overlayManager.showAssistantOverlay(initialTab = 0)
+				}
+			}
+			ACTION_SHOW_SETTINGS -> {
+				if (DISABLE_ASSISTANT_CALL) {
+					Log.d(TAG, "Ignoring ACTION_SHOW_SETTINGS because DISABLE_ASSISTANT_CALL is true")
+				} else {
+					wakeBottomScreenIfBlanked()
+					overlayManager.showAssistantOverlay(initialTab = 1)
+				}
+			}
+			ACTION_HIDE_OVERLAY -> overlayManager.hideAssistantOverlay()
+			ACTION_STOP_RECORDING -> overlayManager.performStopScreenRecordingWithToast("notification")
+			ACTION_TCC_KEY -> {
+				if (DISABLE_ASSISTANT_CALL) {
+					Log.d(TAG, "Ignoring ACTION_TCC_KEY because DISABLE_ASSISTANT_CALL is true")
+				} else {
+					val keyActionDown = intent.getBooleanExtra(EXTRA_KEY_ACTION_DOWN, false)
+					val isLongPress = intent.getBooleanExtra(EXTRA_IS_LONG_PRESS, false)
+					handleTccButtonEvent(keyActionDown = keyActionDown, isLongPress = isLongPress)
+				}
+			}
+		}
         return START_STICKY
     }
 
@@ -648,6 +671,10 @@ if (!DISABLE_MAPPING_SERVICE_BIND) {
             Log.d(TAG, "Ignoring TCC hardware key because stock DualScreenAssistant is enabled")
             return
         }
+		if (DISABLE_ASSISTANT_CALL) {
+        Log.d(TAG, "Ignoring TCC hardware key because DISABLE_ASSISTANT_CALL is true")
+        return
+		}
 
         // Ensure stock process stays suppressed if it somehow woke up
         enforceStockTakeoverIfPreferred()
